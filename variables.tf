@@ -19,6 +19,10 @@ variable "environment" {
 variable "owner" {
   description = "Who answers for spend on what this kit manages: a team or a person's email. Goes in the Owner tag."
   type        = string
+  validation {
+    condition     = length(trimspace(var.owner)) > 0
+    error_message = "Name an owner; an empty Owner tag tells nobody who pays."
+  }
 }
 
 variable "cost_centre" {
@@ -34,12 +38,21 @@ variable "report_emails" {
     condition     = length(var.report_emails) > 0
     error_message = "Give at least one email address."
   }
+  validation {
+    # SNS only tells you an address is wrong after apply, when the confirmation mail never arrives.
+    condition     = alltrue([for e in var.report_emails : can(regex("^[^@\\s]+@[^@\\s.]+\\.[^@\\s]+$", e))])
+    error_message = "Each entry must be an email address, e.g. platform@acme.example."
+  }
 }
 
 variable "regions" {
   description = "Regions to check, e.g. [\"ap-south-1\", \"ap-south-2\"]. [] means the region the kit is applied in."
   type        = list(string)
   default     = []
+  validation {
+    condition     = alltrue([for r in var.regions : can(regex("^[a-z]{2}(-gov)?-[a-z]+-[0-9]$", r))])
+    error_message = "Use region codes like ap-south-1 or us-east-1."
+  }
 }
 
 variable "ttl_tag_keys" {
@@ -49,6 +62,16 @@ variable "ttl_tag_keys" {
   validation {
     condition     = length(var.ttl_tag_keys) >= 1 && length(var.ttl_tag_keys) <= 5
     error_message = "Give 1 to 5 tag keys."
+  }
+  validation {
+    # Each key becomes an IAM condition and a statement id, so a stray character or a repeat
+    # either makes IAM refuse the policy or silently drops one of the keys.
+    condition     = alltrue([for k in var.ttl_tag_keys : can(regex("^[A-Za-z0-9][A-Za-z0-9_.:/=+@-]{0,127}$", k)) && !startswith(lower(k), "aws:")])
+    error_message = "Each tag key: 1-128 characters starting with a letter or digit, from letters, digits and _ . : / = + - @, not the reserved aws: prefix."
+  }
+  validation {
+    condition     = length(distinct([for k in var.ttl_tag_keys : lower(replace(k, "/[^A-Za-z0-9]+/", ""))])) == length(var.ttl_tag_keys)
+    error_message = "Tag keys must be distinct, and must still differ once punctuation is stripped (they name the IAM statements)."
   }
 }
 
@@ -62,6 +85,10 @@ variable "schedule" {
   description = "When the report runs (EventBridge Scheduler expression, Asia/Kolkata time)."
   type        = string
   default     = "cron(0 9 * * ? *)"
+  validation {
+    condition     = can(regex("^(cron|rate|at)\\(.+\\)$", var.schedule))
+    error_message = "Use an EventBridge Scheduler expression: cron(...), rate(...) or at(...)."
+  }
 }
 
 variable "extra_tags" {

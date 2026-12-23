@@ -49,7 +49,7 @@ Then tag: `expires-on = "2026-12-31"`. Full example: [`examples/basic`](examples
 | `cost_centre` | Cost centre or budget line for the CostCentre tag, e.g. engineering. | `engineering` |
 | `report_emails` | Who gets the daily report. Each address must confirm the AWS subscription email once. | required |
 | `regions` | Regions to check, e.g. ["ap-south-1", "ap-south-2"]. [] means the region the kit is applied in. | `[]` |
-| `ttl_tag_keys` | Tag keys that hold an expiry date (YYYY-MM-DD). A resource is expired the day after that date. | `["expires-on", "ttl"]` |
+| `ttl_tag_keys` | Tag keys that hold an expiry date (YYYY-MM-DD). A resource is expired the day after that date. 1 to 5 distinct keys, no `aws:` prefix. | `["expires-on", "ttl"]` |
 | `stop_expired_instances` | Stop running EC2 instances whose expiry date has passed (never terminate; Spot and Auto Scaling instances are skipped). false only reports. | `false` |
 | `schedule` | When the report runs (EventBridge Scheduler expression, Asia/Kolkata time). | `cron(0 9 * * ? *)` |
 | `extra_tags` | More tags to add to everything this kit creates. | `{}` |
@@ -64,6 +64,7 @@ Destroy stops the reports. Instances it stopped stay stopped; start them by hand
 - Extend a resource by changing its tag to a later date.
 - The Tagging API only sees resources that carry at least one tag, which every tagged resource does.
 - `python test_ttlreport.py` checks the date parsing and selection offline.
+- `terraform test` checks the Terraform side the same way: no AWS credentials, no resources, no cost. It asserts that the default role can only read, publish and write its own logs, that no Terminate or Delete action ever appears, and that opting in adds `ec2:StopInstances` only on this account's instances carrying an expiry tag. Needs Terraform 1.7+ (the module itself runs on 1.6).
 
 ## Support
 Open an issue on GitHub. Want Coverops engineers to apply it for you? See the setup service on marketplace.coverops.dev.
